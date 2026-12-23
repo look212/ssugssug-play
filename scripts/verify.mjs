@@ -2,7 +2,8 @@
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { Script } from "node:vm";
 
-const ALLOWED_DOMAINS = ["fonts.googleapis.com", "fonts.gstatic.com", "look212.github.io", "github.com"];
+const ALLOWED_DOMAINS = ["fonts.googleapis.com", "fonts.gstatic.com", "look212.github.io", "github.com",
+  "ssugssug-feed.jobong212.workers.dev"];
 const SECRET_PATTERNS = [
   /sk-[A-Za-z0-9]{20,}/, /ghp_[A-Za-z0-9]{20,}/, /github_pat_[A-Za-z0-9_]{20,}/,
   /AKIA[0-9A-Z]{16}/, /-----BEGIN (RSA |EC )?PRIVATE KEY-----/,
@@ -38,6 +39,9 @@ for (const f of files) {
 const html = readFileSync("index.html", "utf8");
 const js = html.match(/<script>([\s\S]*)<\/script>/)[1];
 new Script(js); // 문법 검사만, 실행하지 않음
+new Script(readFileSync("sw.js", "utf8"));
+// Worker는 ES 모듈이라 export default를 대입으로 바꿔 문법만 검사
+new Script(readFileSync("worker/feed-worker.js", "utf8").replace("export default", "const __worker ="));
 JSON.parse(readFileSync("manifest.webmanifest", "utf8"));
 console.log(fail ? `VERIFY FAILED (${fail})` : "VERIFY OK");
 process.exit(fail ? 1 : 0);
