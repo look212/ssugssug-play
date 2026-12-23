@@ -149,13 +149,13 @@
 
   <div class="panel" id="feedPanel">
     <h2 class="sec">놀이 피드</h2>
-    <p class="sec-sub">미션을 놀고 도장을 찍으면, 공유 카드로 피드에 올릴 수 있어요. 공개되는 건 연령대와 한 줄 기록뿐이에요.</p>
+    <p class="sec-sub">미션을 놀고 도장을 찍으면, 공유 카드로 피드에 올릴 수 있어요. 공개되는 건 닉네임, 연령대, 스티커와 한 줄 기록뿐이에요. 이름과 생년월은 서버로 보내지 않아요.</p>
     <div class="filters" id="feedFilters"></div>
     <div class="mission-list" id="feedList"></div>
   </div>
   <button class="save-btn hidden" id="installBtn" onclick="installApp()">📲 홈 화면에 앱으로 설치하기</button>
 
-  <footer>쑥쑥 놀이 미션 · 실험 시안이에요<br>기록은 이 기기의 브라우저에만 저장돼요</footer>
+  <footer>쑥쑥 놀이 미션 · 실험 시안이에요<br>아이 정보와 도장 기록은 이 기기에만, 피드에 올린 카드만 서버에 저장돼요</footer>
 </div>
 <div class="confetti" id="confetti"></div>
 <script>
@@ -273,7 +273,13 @@ if(!Object.keys(state.done).length){
 }
 let kidCount=state.kids?state.kids.length:2;
 let filter="전체", currentId=null, selSticker=null, feedFilter="전체";
-state.feed=state.feed||[]; state.nickname=state.nickname||"";
+delete state.feed; // 예전 기기 로컬 피드는 공유 피드 API로 교체됨
+state.nickname=state.nickname||"";
+state.feedTokens=state.feedTokens||{}; // 내 글 삭제 토큰 (이 기기에만 보관)
+state.hearted=state.hearted||{};       // 기기에서 중복 하트 방지
+state.reported=state.reported||{};     // 기기에서 중복 신고 방지
+const FEED_API="https://ssugssug-feed.jobong212.workers.dev";
+let feedPosts=[], feedStatus="loading", feedSeq=0;
 function esc(t){return String(t||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 
 function save(){localStorage.setItem(KEY,JSON.stringify(state))}
@@ -446,43 +452,134 @@ function ageBand(mo){
   if(mo<60) return "48~59개월";
   return "60개월 이상";
 }
-function shareToFeed(){
+async function shareToFeed(){
   const m=MISSIONS.find(x=>x.id===currentId), d=state.done[currentId];
   if(!d) return;
+  const mos=(state.kids||[]).map(k=>monthsOf(k.ym)).filter(v=>v!==null&&v>=0);
+  if(!mos.length){alert("연령대를 알 수 있게 아이 생년월을 먼저 넣어주세요");return}
+  if([...(d.note||"")].length>80){alert("한 줄 기록은 80자까지 피드에 올릴 수 있어요. 조금 줄여주세요");return}
   if(!state.nickname){
-    const nick=prompt("피드에 쓸 닉네임을 정해주세요 (실명 말고요)");
-    if(!nick) return;
-    state.nickname=nick.trim().slice(0,12);
+    const nick=prompt("피드에 쓸 닉네임을 정해주세요 (실명 말고요, 12자까지)");
+    if(!nick||!nick.trim()) return;
+    state.nickname=[...nick.trim()].slice(0,12).join("");
+    save();
   }
-  const bands=(state.kids||[]).map(k=>ageBand(monthsOf(k.ym)));
-  state.feed.unshift({id:Date.now(),missionId:m.id,emoji:m.emoji,title:m.title,
-    nickname:state.nickname,bands:[...new Set(bands)],sticker:d.sticker,note:d.note,
-    hearts:0,hearted:false,at:new Date().toISOString().slice(0,10)});
-  save(); renderFeed();
-  document.getElementById('feedPanel').scrollIntoView({behavior:'smooth'});
+  // 생년월 자체는 보내지 않고, 가장 큰 아이의 개월수를 연령대로 바꿔서만 전송
+  const band=ageBand(Math.max(...mos));
+  try{
+    const res=await fetch(FEED_API+"/api/posts",{method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({mission_id:m.id,age_band:band,nickname:state.nickname,
+        note:d.note||"",sticker:d.sticker})});
+    if(res.status===429){alert("짧은 시간에 많이 올렸어요. 잠시 뒤에 다시 시도해주세요");return}
+    if(!res.ok) throw new Error("post failed");
+    const data=await res.json();
+    if(data.post&&data.delete_token){
+      state.feedTokens[data.post.id]=data.delete_token; save();
+    }
+    feedFilter="전체";
+    await loadFeed();
+    document.getElementById('feedPanel').scrollIntoView({behavior:'smooth'});
+  }catch(e){alert("피드에 올리지 못했어요. 인터넷 연결을 확인하고 다시 시도해주세요")}
 }
 function renderFeed(){
   const bands=["전체","12~23개월","24~35개월","36~47개월","48~59개월","60개월 이상"];
   document.getElementById('feedFilters').innerHTML=bands.map(b=>
     `<button class="filter-btn ${b===feedFilter?'sel':''}" onclick="setFeedFilter('${b}')">${b}</button>`).join('');
-  const list=state.feed.filter(f=>feedFilter==="전체"||f.bands.includes(feedFilter));
-  document.getElementById('feedList').innerHTML=list.length?list.map(f=>`
-    <div class="mission-item" style="cursor:default">
-      <span class="e">${f.emoji}</span>
-      <span><span class="t">${esc(f.title)} ${f.sticker}</span>
-      <span class="d" style="display:block">${esc(f.nickname)} · ${f.bands.join(", ")||"연령 미입력"} · ${f.at}</span>
+  loadFeed();
+}
+async function loadFeed(){
+  const seq=++feedSeq;
+  feedStatus="loading"; renderFeedList();
+  const qs=new URLSearchParams({limit:"50"});
+  if(feedFilter!=="전체") qs.set("age_band",feedFilter);
+  try{
+    const res=await fetch(FEED_API+"/api/posts?"+qs.toString());
+    if(!res.ok) throw new Error("load failed");
+    const data=await res.json();
+    if(seq!==feedSeq) return;
+    feedPosts=Array.isArray(data.posts)?data.posts:[];
+    feedStatus="ok";
+  }catch(e){
+    if(seq!==feedSeq) return;
+    feedPosts=[]; feedStatus="error";
+  }
+  renderFeedList();
+}
+function renderFeedList(){
+  const box=document.getElementById('feedList');
+  if(feedStatus==="loading"){
+    box.innerHTML='<p class="sec-sub">피드를 불러오는 중이에요…</p>'; return;
+  }
+  if(feedStatus==="error"){
+    box.innerHTML=`<p class="sec-sub">피드를 불러오지 못했어요. 잠시 후 다시 시도해주세요.</p>
+      <button class="filter-btn" onclick="loadFeed()">다시 불러오기</button>`; return;
+  }
+  box.innerHTML=feedPosts.length?feedPosts.map(f=>{
+    const m=MISSIONS.find(x=>x.id===f.mission_id);
+    const safeId=/^[A-Za-z0-9-]+$/.test(f.id)?f.id:"";
+    const mine=Boolean(state.feedTokens[f.id]);
+    const hearted=Boolean(state.hearted[f.id]);
+    const reported=Boolean(state.reported[f.id]);
+    return `<div class="mission-item" style="cursor:default">
+      <span class="e">${m?m.emoji:"🌱"}</span>
+      <span><span class="t">${esc(m?m.title:"놀이 미션")} ${esc(f.sticker)}</span>
+      <span class="d" style="display:block">${esc(f.nickname)} · ${esc(f.age_band)} · ${esc(String(f.created_at||"").slice(0,10))}</span>
       ${f.note?`<span class="d" style="display:block">“${esc(f.note)}”</span>`:""}</span>
       <span style="margin-left:auto;text-align:right">
-        <button class="filter-btn ${f.hearted?'sel':''}" onclick="heart(${f.id})">💚 ${f.hearts}</button>
-        <button class="erase" style="margin:6px 0 0" onclick="removePost(${f.id})">삭제</button>
+        <button class="filter-btn ${hearted?'sel':''}" onclick="heartPost('${safeId}')">💚 ${Number(f.hearts)||0}</button>
+        ${reported
+          ? '<span class="d" style="display:block;margin-top:6px">신고됨</span>'
+          : `<button class="erase" style="margin:6px 0 0" onclick="reportPost('${safeId}')">신고</button>`}
+        ${mine?`<button class="erase" style="margin:6px 0 0" onclick="removePost('${safeId}')">삭제</button>`:""}
       </span>
-    </div>`).join('')
+    </div>`;
+  }).join('')
     :'<p class="sec-sub">아직 공유된 놀이가 없어요. 미션을 놀고 첫 카드를 올려보세요.</p>';
 }
 function setFeedFilter(b){feedFilter=b;renderFeed()}
-function heart(id){const f=state.feed.find(x=>x.id===id);if(!f)return;
-  f.hearted=!f.hearted;f.hearts+=f.hearted?1:-1;save();renderFeed()}
-function removePost(id){state.feed=state.feed.filter(x=>x.id!==id);save();renderFeed()}
+async function heartPost(id){
+  if(!id||state.hearted[id]) return;
+  state.hearted[id]=true; save();
+  const post=feedPosts.find(x=>x.id===id);
+  if(post){post.hearts=(Number(post.hearts)||0)+1; renderFeedList()}
+  try{
+    const res=await fetch(FEED_API+"/api/posts/"+encodeURIComponent(id)+"/heart",{method:"POST"});
+    if(!res.ok) throw new Error("heart failed");
+    const data=await res.json();
+    if(post&&typeof data.hearts==="number"){post.hearts=data.hearts; renderFeedList()}
+  }catch(e){
+    delete state.hearted[id]; save();
+    if(post){post.hearts=Math.max(0,(Number(post.hearts)||1)-1); renderFeedList()}
+  }
+}
+async function reportPost(id){
+  if(!id||state.reported[id]) return;
+  if(!confirm("이 카드를 신고할까요? 신고가 쌓이면 피드에서 숨겨져요.")) return;
+  try{
+    const res=await fetch(FEED_API+"/api/posts/"+encodeURIComponent(id)+"/report",{method:"POST"});
+    if(!res.ok) throw new Error("report failed");
+    const data=await res.json();
+    state.reported[id]=true; save();
+    if(data.hidden) feedPosts=feedPosts.filter(x=>x.id!==id);
+    renderFeedList();
+    alert("신고가 접수됐어요. 알려줘서 고마워요.");
+  }catch(e){alert("신고를 보내지 못했어요. 잠시 후 다시 시도해주세요")}
+}
+async function removePost(id){
+  const token=state.feedTokens[id];
+  if(!id||!token) return;
+  if(!confirm("내 공유 카드를 삭제할까요?")) return;
+  try{
+    const res=await fetch(FEED_API+"/api/posts/"+encodeURIComponent(id),{method:"DELETE",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({delete_token:token})});
+    if(!res.ok) throw new Error("delete failed");
+    delete state.feedTokens[id]; save();
+    feedPosts=feedPosts.filter(x=>x.id!==id);
+    renderFeedList();
+  }catch(e){alert("삭제하지 못했어요. 잠시 후 다시 시도해주세요")}
+}
 
 let deferredInstall=null;
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredInstall=e;
