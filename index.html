@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>쑥쑥 놀이 미션 — 나이에 맞는 남매 놀이</title>
 <meta name="description" content="자녀 생년월을 넣으면 나이에 맞는 놀이를 추천해요. 하루 10분, 집 재료만으로 같이 놀아요.">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#5da85f">
+<link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
@@ -144,6 +147,14 @@
 
   <main class="card hidden" id="card"></main>
 
+  <div class="panel" id="feedPanel">
+    <h2 class="sec">놀이 피드</h2>
+    <p class="sec-sub">미션을 놀고 도장을 찍으면, 공유 카드로 피드에 올릴 수 있어요. 공개되는 건 연령대와 한 줄 기록뿐이에요.</p>
+    <div class="filters" id="feedFilters"></div>
+    <div class="mission-list" id="feedList"></div>
+  </div>
+  <button class="save-btn hidden" id="installBtn" onclick="installApp()">📲 홈 화면에 앱으로 설치하기</button>
+
   <footer>쑥쑥 놀이 미션 · 실험 시안이에요<br>기록은 이 기기의 브라우저에만 저장돼요</footer>
 </div>
 <div class="confetti" id="confetti"></div>
@@ -261,7 +272,9 @@ if(!Object.keys(state.done).length){
   }catch(e){}
 }
 let kidCount=state.kids?state.kids.length:2;
-let filter="전체", currentId=null, selSticker=null;
+let filter="전체", currentId=null, selSticker=null, feedFilter="전체";
+state.feed=state.feed||[]; state.nickname=state.nickname||"";
+function esc(t){return String(t||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 
 function save(){localStorage.setItem(KEY,JSON.stringify(state))}
 function monthsOf(ym){
@@ -306,7 +319,7 @@ function renderProfile(){
     const k=(state.kids&&state.kids[i])||{};
     const mo=monthsOf(k.ym);
     html+=`<div class="kid-row"><span class="face">${faces[i]}</span>
-      <input type="text" id="kidName${i}" placeholder="이름 (선택)" value="${k.name||''}">
+      <input type="text" id="kidName${i}" placeholder="이름 (선택)" value="${esc(k.name)}">
       <input type="month" id="kidYm${i}" value="${k.ym||''}" onchange="renderProfileKeep()">
       <span class="kid-age">${mo!==null&&mo>=0?ageLabel(mo):'생년월'}</span></div>`;
   }
@@ -343,7 +356,7 @@ function renderList(){
   const hasKids=state.kids&&state.kids.some(k=>k.ym);
   document.getElementById('listTitle').textContent=hasKids?"우리 아이 맞춤 놀이":"놀이 미션";
   document.getElementById('listSub').textContent=hasKids
-    ? state.kids.map((k,i)=>(k.name||(i+1)+"번째 아이")+" "+ageLabel(monthsOf(k.ym))).join(" · ")+" 기준으로 골랐어요."
+    ? state.kids.map((k,i)=>(esc(k.name)||(i+1)+"번째 아이")+" "+ageLabel(monthsOf(k.ym))).join(" · ")+" 기준으로 골랐어요."
     : "생년월을 넣으면 나이에 맞는 놀이를 먼저 보여줘요.";
   document.getElementById('filters').innerHTML=CATS.map(c=>
     `<button class="filter-btn ${c===filter?'sel':''}" onclick="setFilter('${c}')">${c}</button>`).join('');
@@ -369,7 +382,7 @@ function roleCards(m){
             <div class="role"><b>🧒 36개월 이상</b>${m.old}</div>`;
   return state.kids.map((k,i)=>{
     const mo=monthsOf(k.ym);
-    const name=k.name||(i+1)+"번째 아이";
+    const name=esc(k.name)||(i+1)+"번째 아이";
     return `<div class="role"><b>${mo<36?"👶":"🧒"} ${name} · ${ageLabel(mo)}</b>${mo<36?m.young:m.old}</div>`;
   }).join('');
 }
@@ -397,8 +410,9 @@ function openMission(id){
       <h3>${d?'놀았어요! 도장 완료 🎉':'다 놀면 기분 스티커를 골라요'}</h3>
       <div class="stickers">${STICKERS.map(s=>
         `<button class="sticker-btn ${selSticker===s?'sel':''}" onclick="pick('${s}')">${s}</button>`).join('')}</div>
-      <textarea id="note" placeholder="한 줄 기록 (예: 얼음 만지며 꺄르르 웃었어요)">${d?d.note:''}</textarea>
+      <textarea id="note" placeholder="한 줄 기록 (예: 얼음 만지며 꺄르르 웃었어요)">${d?esc(d.note):''}</textarea>
       <button class="stamp-btn ${d?'done':''}" onclick="stamp()">${d?'도장 다시 찍기':'놀았어요! 도장 쾅 🐾'}</button>
+      ${d?'<button class="stamp-btn" style="background:var(--pink);box-shadow:0 5px 0 #c96a86" onclick="shareToFeed()">피드에 공유하기 🌸</button>':''}
       ${d?'<button class="erase" onclick="erase()">이 미션 도장 지우기</button>':''}
     </div>`;
   window.scrollTo({top:0,behavior:'smooth'});
@@ -424,7 +438,61 @@ function confetti(){
     s.style.animationDelay=(Math.random()*0.5)+"s";
     box.appendChild(s);setTimeout(()=>s.remove(),2400)}
 }
-function renderAll(){renderHero();renderProfile();renderList()}
+
+function ageBand(mo){
+  if(mo<24) return "12~23개월";
+  if(mo<36) return "24~35개월";
+  if(mo<48) return "36~47개월";
+  if(mo<60) return "48~59개월";
+  return "60개월 이상";
+}
+function shareToFeed(){
+  const m=MISSIONS.find(x=>x.id===currentId), d=state.done[currentId];
+  if(!d) return;
+  if(!state.nickname){
+    const nick=prompt("피드에 쓸 닉네임을 정해주세요 (실명 말고요)");
+    if(!nick) return;
+    state.nickname=nick.trim().slice(0,12);
+  }
+  const bands=(state.kids||[]).map(k=>ageBand(monthsOf(k.ym)));
+  state.feed.unshift({id:Date.now(),missionId:m.id,emoji:m.emoji,title:m.title,
+    nickname:state.nickname,bands:[...new Set(bands)],sticker:d.sticker,note:d.note,
+    hearts:0,hearted:false,at:new Date().toISOString().slice(0,10)});
+  save(); renderFeed();
+  document.getElementById('feedPanel').scrollIntoView({behavior:'smooth'});
+}
+function renderFeed(){
+  const bands=["전체","12~23개월","24~35개월","36~47개월","48~59개월","60개월 이상"];
+  document.getElementById('feedFilters').innerHTML=bands.map(b=>
+    `<button class="filter-btn ${b===feedFilter?'sel':''}" onclick="setFeedFilter('${b}')">${b}</button>`).join('');
+  const list=state.feed.filter(f=>feedFilter==="전체"||f.bands.includes(feedFilter));
+  document.getElementById('feedList').innerHTML=list.length?list.map(f=>`
+    <div class="mission-item" style="cursor:default">
+      <span class="e">${f.emoji}</span>
+      <span><span class="t">${esc(f.title)} ${f.sticker}</span>
+      <span class="d" style="display:block">${esc(f.nickname)} · ${f.bands.join(", ")||"연령 미입력"} · ${f.at}</span>
+      ${f.note?`<span class="d" style="display:block">“${esc(f.note)}”</span>`:""}</span>
+      <span style="margin-left:auto;text-align:right">
+        <button class="filter-btn ${f.hearted?'sel':''}" onclick="heart(${f.id})">💚 ${f.hearts}</button>
+        <button class="erase" style="margin:6px 0 0" onclick="removePost(${f.id})">삭제</button>
+      </span>
+    </div>`).join('')
+    :'<p class="sec-sub">아직 공유된 놀이가 없어요. 미션을 놀고 첫 카드를 올려보세요.</p>';
+}
+function setFeedFilter(b){feedFilter=b;renderFeed()}
+function heart(id){const f=state.feed.find(x=>x.id===id);if(!f)return;
+  f.hearted=!f.hearted;f.hearts+=f.hearted?1:-1;save();renderFeed()}
+function removePost(id){state.feed=state.feed.filter(x=>x.id!==id);save();renderFeed()}
+
+let deferredInstall=null;
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredInstall=e;
+  document.getElementById('installBtn').classList.remove('hidden')});
+async function installApp(){if(!deferredInstall)return;deferredInstall.prompt();
+  await deferredInstall.userChoice;deferredInstall=null;
+  document.getElementById('installBtn').classList.add('hidden')}
+if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(()=>{})}
+
+function renderAll(){renderHero();renderProfile();renderList();renderFeed()}
 renderAll();
 </script>
 </body>
