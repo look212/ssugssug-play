@@ -326,23 +326,29 @@ function renderProfile(){
     const mo=monthsOf(k.ym);
     html+=`<div class="kid-row"><span class="face">${faces[i]}</span>
       <input type="text" id="kidName${i}" placeholder="이름 (선택)" value="${esc(k.name)}">
-      <input type="month" id="kidYm${i}" value="${k.ym||''}" onchange="renderProfileKeep()">
-      <span class="kid-age">${mo!==null&&mo>=0?ageLabel(mo):'생년월'}</span></div>`;
+      <input type="month" id="kidYm${i}" value="${k.ym||''}" onchange="updateKidAge(${i})">
+      <span class="kid-age" id="kidAge${i}">${mo!==null&&mo>=0?ageLabel(mo):'생년월'}</span></div>`;
   }
   document.getElementById('kidRows').innerHTML=html;
 }
-function renderProfileKeep(){
-  // 입력 중인 값을 잃지 않도록 state에 임시 반영 후 나이만 다시 그림
+function updateKidAge(i){
+  // 입력창을 다시 그리지 않고 나이 표시만 갱신 (iOS에서 month 피커가 닫히는 문제 방지)
+  const mo=monthsOf(document.getElementById('kidYm'+i).value);
+  document.getElementById('kidAge'+i).textContent=
+    mo!==null&&mo>=0?ageLabel(mo):'생년월';
+}
+function readKidInputs(){
   const tmp=[];
   for(let i=0;i<kidCount;i++){
-    tmp.push({name:document.getElementById('kidName'+i).value,
-              ym:document.getElementById('kidYm'+i).value});
+    const nameEl=document.getElementById('kidName'+i);
+    const ymEl=document.getElementById('kidYm'+i);
+    tmp.push({name:nameEl?nameEl.value:"",ym:ymEl?ymEl.value:""});
   }
-  state.kids=tmp; renderProfile();
+  return tmp;
 }
-function setCount(n){kidCount=n;renderProfileKeepCount()}
-function renderProfileKeepCount(){
-  const tmp=state.kids||[];
+function setCount(n){
+  const tmp=readKidInputs(); // 입력 중인 값 보존
+  kidCount=n;
   state.kids=tmp.slice(0,kidCount);
   renderProfile();
 }
