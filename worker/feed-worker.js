@@ -1,7 +1,10 @@
 // 쑥쑥 놀이 미션 공유 피드 API (Cloudflare Worker + D1)
 // 보안 원칙: 생년월·실명은 받지 않는다. 연령대(age_band)만 저장한다.
 // 삭제 토큰과 IP는 SHA-256 해시로만 저장한다. 사진 업로드 없음.
-const ALLOWED_ORIGIN = "https://look212.github.io";
+const ALLOWED_ORIGINS = new Set([
+  "https://ssugssug.noriquiz.com",
+  "https://look212.github.io",
+]);
 const MISSION_IDS = new Set([
   "ice", "rhythm-bottle", "sort", "water", "plant", "cups", "concert",
   "bubble", "sticker", "shadow", "dough", "sound-guess", "tape-road",
@@ -17,9 +20,9 @@ const REPORT_HIDE_THRESHOLD = 3;
 
 function corsHeaders(request) {
   const origin = request.headers.get("Origin");
-  if (origin !== ALLOWED_ORIGIN) return {};
+  if (!ALLOWED_ORIGINS.has(origin)) return {};
   return {
-    "Access-Control-Allow-Origin": ALLOWED_ORIGIN,
+    "Access-Control-Allow-Origin": origin,
     "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type",
     "Access-Control-Max-Age": "86400",
@@ -201,7 +204,7 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     const origin = request.headers.get("Origin");
-    if (origin !== null && origin !== ALLOWED_ORIGIN) {
+    if (origin !== null && !ALLOWED_ORIGINS.has(origin)) {
       return json(request, 403, { error: "forbidden origin" });
     }
     if (request.method === "OPTIONS") {
