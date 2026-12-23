@@ -3,7 +3,7 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import { Script } from "node:vm";
 
 const ALLOWED_DOMAINS = ["fonts.googleapis.com", "fonts.gstatic.com", "look212.github.io", "github.com",
-  "ssugssug-feed.jobong212.workers.dev"];
+  "ssugssug-feed.jobong212.workers.dev", "map.naver.com"];
 const SECRET_PATTERNS = [
   /sk-[A-Za-z0-9]{20,}/, /ghp_[A-Za-z0-9]{20,}/, /github_pat_[A-Za-z0-9_]{20,}/,
   /AKIA[0-9A-Z]{16}/, /-----BEGIN (RSA |EC )?PRIVATE KEY-----/,

@@ -118,6 +118,12 @@
   .install-guide ol{margin-left:20px;line-height:1.75;font-size:15px}
   .install-guide .close{position:absolute;top:10px;right:12px;background:none;border:none;
     font-size:20px;color:var(--dim);cursor:pointer;padding:4px}
+  .place-detail{background:var(--green-l);border-radius:18px;padding:14px 16px;margin:-2px 0 4px;font-size:14.5px;line-height:1.65}
+  .place-detail .tip{color:#7a4d21;margin-top:6px}
+  .place-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+  .place-actions button,.place-actions a{border:none;cursor:pointer;text-decoration:none;background:var(--green);color:#fff;
+    font-family:'Gaegu',cursive;font-size:17px;padding:10px 16px;border-radius:999px;box-shadow:0 3px 0 var(--green-d)}
+  .place-actions a{background:#fff;color:var(--green-d);border:2px solid var(--green);box-shadow:0 3px 0 var(--green)}
   .hidden{display:none}
 </style>
 </head>
@@ -158,6 +164,13 @@
   </div>
 
   <main class="card hidden" id="card"></main>
+
+  <div class="panel" id="placesPanel">
+    <h2 class="sec">갈만한 곳 🚗</h2>
+    <p class="sec-sub">성남 정자동 기준 대략 거리예요(직선거리). 아이 나이에 맞는 곳을 먼저 보여줘요. 운영시간·요금·예약·휴무는 바뀌니 가기 전 꼭 확인하세요.</p>
+    <div class="filters" id="placeFilters"></div>
+    <div class="mission-list" id="placeList"></div>
+  </div>
 
   <div class="panel" id="feedPanel">
     <h2 class="sec">놀이 피드</h2>
@@ -415,6 +428,7 @@ function openMission(id){
   const m=MISSIONS.find(x=>x.id===id), d=state.done[id];
   selSticker=d?d.sticker:null;
   document.getElementById('listView').classList.add('hidden');
+  document.getElementById('placesPanel').classList.add('hidden');
   const card=document.getElementById('card');
   card.classList.remove('hidden');
   card.innerHTML=`
@@ -444,7 +458,8 @@ function openMission(id){
 function closeMission(){
   document.getElementById('card').classList.add('hidden');
   document.getElementById('listView').classList.remove('hidden');
-  renderList();
+  document.getElementById('placesPanel').classList.remove('hidden');
+  renderList();renderPlaces();
 }
 function pick(s){selSticker=s;
   document.querySelectorAll('.sticker-btn').forEach(b=>b.classList.toggle('sel',b.textContent===s))}
@@ -599,6 +614,73 @@ async function removePost(id){
   }catch(e){alert("삭제하지 못했어요. 잠시 후 다시 시도해주세요")}
 }
 
+
+// 갈만한 곳: 정자동(정자역) 기준. 좌표·주소는 2026-12-23 웹 검색으로 확인한 실존 장소만.
+const PLACE_BASE={lat:37.36628,lng:127.10812}; // 정자역
+const PLACES=[
+ {id:"bundang-central",emoji:"🌳",name:"분당중앙공원",cat:"공원",io:"실외",addr:"성남시 분당구 수내동 성남대로 550",lat:37.37708,lng:127.12379,min:12,max:83,free:true,intro:"호수와 잔디, 산책로가 넓어 유모차 산책부터 뛰놀기까지 좋아요.",mission:"bubble",tip:"넓으니 아이 걸음에 맞춰 한 구역만 정해 놀아요."},
+ {id:"yuldong",emoji:"🦆",name:"율동공원",cat:"공원",io:"실외",addr:"성남시 분당구 율동 문정로 145",lat:37.380251,lng:127.150432,min:12,max:83,free:true,intro:"호수 둘레 산책과 놀이터, 잔디광장이 있어 반나절 나들이로 좋아요.",mission:"bubble",tip:"주말엔 붐빌 수 있어요. 주차·시설은 가기 전 확인하세요."},
+ {id:"neunggol",emoji:"⛲",name:"능골공원",cat:"공원·물놀이",io:"실외",addr:"성남시 분당구 정자동 103",lat:37.37031,lng:127.11666,min:12,max:71,free:true,intro:"정자동 가까운 근린공원이라 짧게 다녀오기 좋아요.",mission:"water",tip:"여름철 물놀이장은 시즌 운영이에요. 개장 기간을 가기 전 확인하세요."},
+ {id:"hwangsaeul",emoji:"🧺",name:"황새울공원",cat:"공원",io:"실외",addr:"성남시 분당구 수내동 황새울로 287",lat:37.383309,lng:127.118161,min:12,max:83,free:true,intro:"잔디광장과 산책로가 있어 돗자리 펴고 쉬며 놀기 좋아요.",mission:"tape-road",tip:"그늘과 앉을 자리를 먼저 확인하고 놀아요."},
+ {id:"hwarang",emoji:"🏖️",name:"화랑공원",cat:"공원·물놀이",io:"실외",addr:"성남시 분당구 삼평동 대왕판교로 609",lat:37.397166,lng:127.1063,min:12,max:71,free:true,intro:"유아놀이터와 모래놀이터가 있어 작은 아이도 놀 거리가 있어요.",mission:"dough",tip:"물놀이 시설은 여름철 중심이에요. 주차 사정도 가기 전 확인하세요."},
+ {id:"pangyo-forest",emoji:"🌲",name:"판교공원 유아숲체험원",cat:"숲체험",io:"실외",addr:"성남시 분당구 판교동",lat:37.3931,lng:127.08946,min:48,max:83,free:true,intro:"숲에서 자연물을 만지고 관찰하는 유아 숲체험 공간이에요.",mission:"plant",tip:"시즌 프로그램은 대상 연령(4~6세 등)과 예약이 필요할 수 있어요. 가기 전 확인하세요."},
+ {id:"suji-eco",emoji:"🐸",name:"수지생태공원",cat:"생태공원",io:"실외",addr:"용인시 수지구 신봉동 수지로 253",lat:37.324144,lng:127.085897,min:24,max:83,free:true,intro:"습지와 관찰데크, 전시관이 있어 자연 관찰 놀이와 잘 이어져요.",mission:"plant",tip:"전용 주차장이 없을 수 있어요. 주차와 프로그램은 가기 전 확인하세요."},
+ {id:"suji-sports",emoji:"⚽",name:"수지체육공원",cat:"공원",io:"실외",addr:"용인시 수지구 풍덕천동 신수로683번길 31",lat:37.32881,lng:127.09789,min:18,max:83,free:true,intro:"넓은 공간에서 공놀이와 뛰놀기가 좋아요.",mission:"tape-road",tip:"여름 바닥분수 운영 여부는 가기 전 확인하세요."},
+ {id:"tancheon-water",emoji:"💦",name:"탄천 물놀이장 (정자·신기초 앞)",cat:"물놀이(여름)",io:"실외",addr:"성남시 분당구 정자동 100-3 신기초등학교 앞 탄천 둔치",lat:37.36662,lng:127.11043,min:12,max:71,free:true,intro:"여름에 열리는 이동식 물놀이장이라 가까운 물놀이로 좋아요.",mission:"water",tip:"여름 한시 운영이에요. 개장 기간·휴장일·준비물(수영복 등)을 가기 전 꼭 확인하세요."},
+ {id:"shingu-botanical",emoji:"🌺",name:"신구대학교식물원",cat:"식물원",io:"실외",addr:"성남시 수정구 상적동 적푸리로 9",lat:37.433665,lng:127.081149,min:12,max:83,free:false,intro:"계절 꽃과 나무를 보며 식물 관찰 놀이를 하기 좋아요.",mission:"plant",tip:"휴원일과 요금은 가기 전 확인하세요."},
+ {id:"pangyo-children-lib",emoji:"📚",name:"판교어린이도서관",cat:"도서관",io:"실내",addr:"성남시 분당구 백현동 판교역로 75",lat:37.38729,lng:127.10796,min:12,max:83,free:true,intro:"유아열람실과 이야기 공간이 있어 그림책 놀이로 좋아요.",mission:"story",tip:"휴관일과 프로그램 시간은 가기 전 확인하세요."},
+ {id:"unjung-lib",emoji:"📖",name:"운중도서관",cat:"도서관",io:"실내",addr:"성남시 분당구 운중동 판교원로81번길 9",lat:37.38997,lng:127.07508,min:12,max:83,free:true,intro:"어린이·유아 자료실이 있어 조용히 책 보는 나들이로 좋아요.",mission:"story",tip:"자료실 휴실일은 가기 전 확인하세요."},
+ {id:"bundang-lib",emoji:"🏠",name:"분당도서관",cat:"도서관",io:"실내",addr:"성남시 분당구 정자동 불정로 110",lat:37.3581,lng:127.11657,min:12,max:83,free:true,intro:"정자동에서 가까운 어린이가족열람실이 있어요.",mission:"story",tip:"휴관일은 가기 전 확인하세요."},
+ {id:"pangyo-museum",emoji:"🏺",name:"판교박물관",cat:"박물관",io:"실내",addr:"성남시 분당구 판교동 판교로 191",lat:37.400925,lng:127.095584,min:48,max:83,free:true,intro:"옛 무덤과 유물, 체험 요소가 있어 큰 아이 탐험 놀이로 좋아요.",mission:"sort",tip:"작은 아이에겐 어려울 수 있어요. 휴관일은 가기 전 확인하세요."},
+ {id:"pangyo-eco",emoji:"🦋",name:"판교환경생태학습원",cat:"생태학습",io:"실내",addr:"성남시 분당구 삼평동 대왕판교로645번길 21",lat:37.39976,lng:127.10377,min:24,max:83,free:true,intro:"온실과 생태 전시를 보며 자연을 가까이서 관찰해요.",mission:"plant",tip:"교육 프로그램은 예약이 필요할 수 있고 주차가 협소할 수 있어요. 가기 전 확인하세요."},
+ {id:"hyundai-book",emoji:"🎨",name:"현대어린이책미술관",cat:"어린이책 미술관",io:"실내",addr:"성남시 분당구 백현동 판교역로146번길 20 현대백화점 판교점 5층",lat:37.39278,lng:127.11203,min:24,max:83,free:false,intro:"그림책 삽화 전시라 이야기 만들기 놀이와 잘 이어져요.",mission:"story",tip:"휴무일과 요금, 프로그램은 가기 전 확인하세요."},
+ {id:"jobworld",emoji:"🧑‍🚒",name:"한국잡월드 어린이체험관",cat:"직업체험",io:"실내",addr:"성남시 분당구 정자동 분당수서로 501",lat:37.378464,lng:127.106322,min:48,max:83,free:false,intro:"여러 직업을 놀이로 체험해요. 만 4세부터 이용할 수 있어요.",mission:"number-hunt",tip:"이용 대상은 만 4세(48개월)부터예요. 예약과 요금은 가기 전 확인하세요."},
+ {id:"aisarang",emoji:"🧸",name:"분당구청 아이사랑놀이터",cat:"놀이터·장난감도서관",io:"실내",addr:"성남시 분당구 수내동 분당로 50 분당구청 별관 2층",lat:37.382833,lng:127.11899,min:12,max:71,free:true,intro:"자유놀이실과 장난감 대여가 있어 비 오는 날 좋아요.",mission:"cups",tip:"성남시민 등 이용 대상 제한과 온라인 사전예약이 있어요. 가기 전 꼭 확인하세요."},
+ {id:"gyeonggi-children",emoji:"🔬",name:"경기도어린이박물관",cat:"어린이박물관",io:"실내",addr:"용인시 기흥구 상갈동 상갈로 6",lat:37.266966,lng:127.107434,min:24,max:83,free:false,intro:"체험 전시가 많아 하루 나들이로 좋아요. 정자동에선 조금 멀어요.",mission:"sort",tip:"회차제·사전예매 중심일 수 있어요. 요금과 예약은 가기 전 확인하세요."},
+ {id:"champion-pangyo",emoji:"🤸",name:"챔피언 아브뉴프랑 판교점",cat:"키즈카페",io:"실내",addr:"성남시 분당구 삼평동 동판교로177번길 25 아브뉴프랑 3층",lat:37.39742,lng:127.11337,min:18,max:83,free:false,intro:"볼풀과 역할놀이 공간이 있어 날씨 안 좋은 날 뛰놀기 좋아요.",mission:"cups",tip:"미끄럼방지 양말이 필요할 수 있어요. 요금과 운영시간은 가기 전 확인하세요."},
+];
+let placeFilter="전체", openPlaceId=null;
+function distKm(p){
+  const R=6371,dLat=(p.lat-PLACE_BASE.lat)*Math.PI/180,dLng=(p.lng-PLACE_BASE.lng)*Math.PI/180;
+  const a=Math.sin(dLat/2)**2+Math.cos(PLACE_BASE.lat*Math.PI/180)*Math.cos(p.lat*Math.PI/180)*Math.sin(dLng/2)**2;
+  return 2*R*Math.asin(Math.sqrt(a));
+}
+function placeFit(p){
+  const mos=(state.kids||[]).map(k=>monthsOf(k.ym)).filter(v=>v!==null&&v>=0);
+  if(!mos.length) return false;
+  return mos.some(mo=>mo>=p.min&&mo<=p.max);
+}
+function setPlaceFilter(f){placeFilter=f;renderPlaces()}
+function togglePlace(id){openPlaceId=openPlaceId===id?null:id;renderPlaces()}
+function renderPlaces(){
+  const filters=["전체","실내","실외","무료"];
+  document.getElementById('placeFilters').innerHTML=filters.map(f=>
+    `<button class="filter-btn ${f===placeFilter?'sel':''}" onclick="setPlaceFilter('${f}')">${f}</button>`).join('');
+  let list=PLACES.map(p=>({...p,dist:distKm(p),fit:placeFit(p)}));
+  if(placeFilter==="실내"||placeFilter==="실외") list=list.filter(p=>p.io===placeFilter);
+  else if(placeFilter==="무료") list=list.filter(p=>p.free);
+  list.sort((a,b)=>(b.fit-a.fit)||a.dist-b.dist);
+  document.getElementById('placeList').innerHTML=list.map(p=>{
+    const m=MISSIONS.find(x=>x.id===p.mission);
+    const badge=p.fit?'<span class="badge best">⭐ 딱 맞아요</span>':"";
+    const detail=openPlaceId===p.id?`<div class="place-detail">
+      <div>${esc(p.intro)}</div>
+      <div class="tip">💡 ${esc(p.tip)}</div>
+      <div class="tip">📍 ${esc(p.addr)} · 정자동에서 약 ${p.dist.toFixed(1)}km (직선거리)</div>
+      <div class="place-actions">
+        <button onclick="openMission('${p.mission}')">연결 미션: ${m?esc(m.title):"놀이 미션"} 열기</button>
+        <a href="https://map.naver.com/p/search/${encodeURIComponent(p.name)}" target="_blank" rel="noopener">네이버지도에서 보기</a>
+      </div>
+      <div class="tip">다녀온 뒤에는 연결 미션에서 도장을 찍고 피드에 공유할 수 있어요.</div>
+    </div>`:"";
+    return `<button class="mission-item" onclick="togglePlace('${p.id}')">
+      <span class="e">${p.emoji}</span>
+      <span><span class="t">${esc(p.name)}</span>
+      <span class="d" style="display:block">${esc(p.cat)} · ${p.io} · ${p.free?"무료":"유료"} · 약 ${p.dist.toFixed(1)}km · ${ageLabel(p.min)}~${ageLabel(p.max)}</span></span>
+      ${badge}</button>${detail}`;
+  }).join('');
+}
+
 let deferredInstall=null;
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredInstall=e;
   document.getElementById('installBtn').classList.remove('hidden')});
@@ -631,7 +713,7 @@ function dismissInstallGuide(){
 showIosInstallGuide();
 if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(()=>{})}
 
-function renderAll(){renderHero();renderProfile();renderList();renderFeed()}
+function renderAll(){renderHero();renderProfile();renderList();renderPlaces();renderFeed()}
 renderAll();
 </script>
 </body>
