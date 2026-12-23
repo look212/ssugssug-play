@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>개인정보 처리방침 — 쑥쑥 놀이 미션</title>
+<meta name="description" content="쑥쑥 놀이 미션 개인정보 처리방침. 아이 이름과 생년월은 기기에만 저장되고 서버로 보내지 않아요.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  :root{--cream:#fff8ec;--paper:#fffdf6;--ink:#3d3225;--dim:#8a7a63;
+    --green:#5da85f;--green-d:#3e7c43;--green-l:#e6f3dc;--pink-l:#fbe7ec}
+  body{font-family:'Noto Sans KR',sans-serif;color:var(--ink);min-height:100vh;padding:20px 14px 60px;
+    background:radial-gradient(circle at 15% 10%,#ffeecf 0,transparent 40%),
+               radial-gradient(circle at 85% 0%,#e9f5dc 0,transparent 45%),var(--cream)}
+  .wrap{max-width:640px;margin:0 auto}
+  .back{display:inline-block;color:var(--green-d);font-family:'Gaegu',cursive;font-size:19px;
+    text-decoration:none;margin-bottom:10px}
+  .panel{background:var(--paper);border:2px solid #f0e2c8;border-radius:28px;
+    padding:26px 22px 22px;box-shadow:0 6px 0 #f0e2c8}
+  h1{font-family:'Gaegu',cursive;font-size:34px;color:var(--green-d);margin-bottom:6px}
+  .date{color:var(--dim);font-size:13.5px;margin-bottom:18px}
+  h2{font-family:'Gaegu',cursive;font-size:22px;color:var(--green-d);margin:20px 0 6px}
+  p,li{font-size:15px;line-height:1.75}
+  ul{margin-left:20px}
+  .point{background:var(--green-l);border-radius:18px;padding:14px 16px;margin:14px 0}
+  .point b{color:var(--green-d)}
+  footer{text-align:center;color:var(--dim);font-size:13px;margin-top:24px;line-height:1.7}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="back" href="./">← 쑥쑥 놀이로 돌아가기</a>
+  <div class="panel">
+    <h1>개인정보 처리방침</h1>
+    <p class="date">시행일: 2026년 12월 23일</p>
+
+    <div class="point">
+      <b>핵심만 먼저요.</b> 아이 이름과 생년월은 이 기기의 브라우저에만 저장되고,
+      서버로 보내지 않아요. 서버에 저장되는 건 놀이 피드에 직접 올린 카드뿐이에요.
+    </div>
+
+    <h2>1. 기기에만 저장되는 정보</h2>
+    <ul>
+      <li>자녀 이름(선택 입력), 생년월</li>
+      <li>미션 도장, 기분 스티커, 한 줄 기록</li>
+      <li>피드 닉네임, 내가 올린 카드의 삭제 토큰</li>
+    </ul>
+    <p>이 정보는 브라우저 저장소(localStorage)에만 남고, 운영자도 볼 수 없어요.
+    브라우저 기록을 지우거나 앱을 삭제하면 함께 사라져요.</p>
+
+    <h2>2. 피드에 올릴 때 서버에 저장되는 정보</h2>
+    <p>놀이 피드에 카드를 올리면 아래 정보만 서버(Cloudflare)에 저장되고, 다른 부모님들께 공개돼요.</p>
+    <ul>
+      <li>닉네임, 연령대(예: 36~47개월), 놀이 미션 이름</li>
+      <li>기분 스티커, 한 줄 기록</li>
+      <li>올린 날짜와 시간</li>
+    </ul>
+    <p>아이 이름, 정확한 생년월, 사진은 받지 않아요. 한 줄 기록에 아이 실명이나
+    어린이집 이름 같은 개인적인 내용을 적지 않도록 주의해주세요.</p>
+
+    <h2>3. 도배 방지를 위한 처리</h2>
+    <p>피드 도배를 막기 위해 접속 IP를 해시(되돌릴 수 없는 변환값)로 바꿔
+    최근 1시간 게시 횟수 확인에만 사용해요. 원래 IP 주소는 저장하지 않아요.</p>
+
+    <h2>4. 신고와 삭제</h2>
+    <ul>
+      <li>내가 올린 카드는 같은 기기에서 언제든 삭제할 수 있어요.</li>
+      <li>부적절한 카드는 신고할 수 있고, 신고가 쌓이면 자동으로 숨겨져요.</li>
+      <li>삭제된 카드의 내용은 서버에서 지워져요.</li>
+    </ul>
+
+    <h2>5. 쿠키와 광고</h2>
+    <p>현재 광고와 방문자 분석 도구를 사용하지 않아요. 추적 쿠키도 심지 않아요.
+    나중에 바뀌면 이 방침을 먼저 고치고 알려드릴게요.</p>
+
+    <h2>6. 외부 서비스</h2>
+    <p>사이트는 GitHub Pages, 피드 서버는 Cloudflare에서 운영돼요.
+    갈만한 곳의 지도 링크를 누르면 네이버지도로 이동해요.</p>
+
+    <h2>7. 문의</h2>
+    <p>개인정보 관련 문의와 삭제 요청은
+    <a href="mailto:getbongworks@gmail.com">getbongworks@gmail.com</a>으로 보내주세요.</p>
+
+    <h2>8. 방침 변경</h2>
+    <p>내용이 바뀌면 이 페이지에 시행일과 함께 고쳐 올려요.</p>
+  </div>
+  <footer>쑥쑥 놀이 미션 · 아이 정보는 기기에만, 피드 카드만 서버에 저장돼요</footer>
+</div>
+</body>
+</html>
