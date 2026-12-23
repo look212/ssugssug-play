@@ -112,6 +112,12 @@
   .confetti{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:50}
   .confetti span{position:absolute;top:-40px;font-size:28px;animation:fall 1.6s ease-in forwards}
   @keyframes fall{to{transform:translateY(110vh) rotate(320deg);opacity:.9}}
+  .install-guide{position:relative;background:var(--green-l);border:2px solid var(--green);
+    border-radius:24px;padding:18px;margin:18px 0 14px}
+  .install-guide h2{font-family:'Gaegu',cursive;font-size:24px;color:var(--green-d);margin-bottom:6px}
+  .install-guide ol{margin-left:20px;line-height:1.75;font-size:15px}
+  .install-guide .close{position:absolute;top:10px;right:12px;background:none;border:none;
+    font-size:20px;color:var(--dim);cursor:pointer;padding:4px}
   .hidden{display:none}
 </style>
 </head>
@@ -127,6 +133,12 @@
     <div class="sprout" id="sprout">🌰</div>
     <div class="stage-name" id="stageName">씨앗 꿈나라</div>
     <div class="stage-sub" id="stageSub">첫 미션을 놀면 새싹이 빼꼼 나와요</div>
+  </div>
+
+  <div class="install-guide hidden" id="installGuide">
+    <button class="close" onclick="dismissInstallGuide()" aria-label="설치 안내 닫기">✕</button>
+    <h2>📲 홈 화면에 앱으로 추가하기</h2>
+    <ol id="installSteps"></ol>
   </div>
 
   <div class="panel" id="profilePanel">
@@ -593,6 +605,30 @@ window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredIns
 async function installApp(){if(!deferredInstall)return;deferredInstall.prompt();
   await deferredInstall.userChoice;deferredInstall=null;
   document.getElementById('installBtn').classList.add('hidden')}
+// 아이폰 Safari는 설치 버튼 이벤트를 주지 않아서, 홈 화면 추가 방법을 직접 안내한다
+function showIosInstallGuide(){
+  const ua=navigator.userAgent;
+  const isIos=/iPhone|iPad|iPod/.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  const standalone=window.matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+  if(!isIos||standalone) return;
+  try{if(localStorage.getItem('ssugssug-install-guide-dismissed')) return}catch(e){}
+  const inApp=/KAKAOTALK|Instagram|FBAN|FBAV|Line|NAVER|CriOS|FxiOS|EdgiOS/.test(ua);
+  const steps=inApp
+    ?['먼저 이 페이지를 <b>Safari 앱</b>에서 열어주세요. (주소 복사 후 Safari에 붙여넣기)',
+      '아래쪽 <b>공유 버튼</b>(네모에 위쪽 화살표)을 눌러요',
+      '<b>홈 화면에 추가</b>를 골라요',
+      '오른쪽 위 <b>추가</b>를 누르면 새싹 아이콘이 생겨요 🌱']
+    :['아래쪽 <b>공유 버튼</b>(네모에 위쪽 화살표)을 눌러요',
+      '<b>홈 화면에 추가</b>를 골라요',
+      '오른쪽 위 <b>추가</b>를 누르면 새싹 아이콘이 생겨요 🌱'];
+  document.getElementById('installSteps').innerHTML=steps.map(s=>'<li>'+s+'</li>').join('');
+  document.getElementById('installGuide').classList.remove('hidden');
+}
+function dismissInstallGuide(){
+  document.getElementById('installGuide').classList.add('hidden');
+  try{localStorage.setItem('ssugssug-install-guide-dismissed','1')}catch(e){}
+}
+showIosInstallGuide();
 if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(()=>{})}
 
 function renderAll(){renderHero();renderProfile();renderList();renderFeed()}
